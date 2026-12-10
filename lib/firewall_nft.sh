@@ -177,9 +177,10 @@ fw_nft_render() {
             [[ -n "$cgpath" ]] || cgpath="${XRAY_SLICE:-arta-xray.slice}"
             cglevel="$(arta_cgroup_level "$cgpath")"
             classifier="socket cgroupv2 level $cglevel \"$cgpath\"" ;;
+        xray-mark) classifier="" ;;
         *) classifier="" ;;
     esac
-    if [[ "${ROUTING_ENABLED:-0}" == "1" && -z "$classifier" && "${CLASSIFIER:-}" != "global" ]]; then
+    if [[ "${ROUTING_ENABLED:-0}" == "1" && -z "$classifier" && "${CLASSIFIER:-}" != "global" && "${CLASSIFIER:-}" != "xray-mark" ]]; then
         arta_set_error "unsupported CLASSIFIER '${CLASSIFIER:-unset}': refusing to build a ruleset without a marking rule"
         return 1
     fi
@@ -262,6 +263,7 @@ fw_nft_render() {
     printf '    counter arta_new4 { }\n'
     printf '    counter arta_new6 { }\n'
     printf '    counter arta_restore { }\n'
+    printf '    counter arta_marked { }\n'
     printf '\n'
     printf '    chain %s {\n' "${ARTA_NFT_OUT_CHAIN}"
     printf '        type filter hook output priority mangle; policy accept;\n'
@@ -293,6 +295,9 @@ fw_nft_render() {
     [[ -n "$spudp_csv" ]] && printf '        meta l4proto udp udp sport @excl_sport_udp return\n'
     [[ "${INCLUDE_DNS:-1}" != "1" ]] && printf '        meta l4proto { tcp, udp } th dport 53 return\n'
 
+    if [[ "${CLASSIFIER:-}" == "xray-mark" ]]; then
+        printf '        meta mark & %s == %s counter name "arta_marked" return\n' "$mask" "$mark"
+    fi
     printf '        ct mark & %s == %s meta mark set %s counter name "arta_restore"\n' "$mask" "$mark" "$mark"
 
     if [[ "${ROUTING_ENABLED:-0}" == "1" && ( -n "$classifier" || "${CLASSIFIER:-}" == "global" ) ]]; then

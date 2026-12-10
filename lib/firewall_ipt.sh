@@ -131,6 +131,10 @@ __ipt_marking() {
     case "${CLASSIFIER:-cgroup}" in
         uid)
             base+=( -m owner --uid-owner "${XRAY_UID:-0}" ) ;;
+        xray-mark)
+            # Xray marked the packet itself (SO_MARK); count and leave it alone.
+            "$bin" -t mangle -A "$chain" -m mark --mark "$mark/$mask" -j ACCEPT 2>/dev/null || true
+            return 0 ;;
         global)
             : ;;
         cgroup)

@@ -642,7 +642,7 @@ routing_diagnose() {
     printf '\n-- firewall classification --\n'
     if declare -F fw_nft_exists >/dev/null 2>&1 && fw_nft_exists; then
         local c
-        for c in arta_new4 arta_new6 arta_restore; do
+        for c in arta_new4 arta_new6 arta_restore arta_marked; do
             printf 'nft counter %-12s : %s packets\n' "$c" "$(fw_nft_counter_value "$c")"
         done
         counters="$(fw_nft_counter_value arta_new4)"
