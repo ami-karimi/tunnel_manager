@@ -97,6 +97,7 @@ ROUTING_ENABLED=0
 ROUTING_MODE=all
 RT_SRC_ADDR=
 RULE_PRIORITY=1000
+XRAY_CGROUP_PATH=
 XRAY_SLICE=arta-xray.slice
 
 # ------------------------------------------------------------------------------

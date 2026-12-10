@@ -114,8 +114,10 @@ routing_check_conflicts() {
             fi ;;
         cgroup)
             if [[ -d /sys/fs/cgroup ]]; then
-                if [[ "${HAS_SYSTEMD:-1}" == "1" && ! -e "/sys/fs/cgroup/${XRAY_SLICE:-arta-xray.slice}" ]]; then
-                    arta_err "cgroup path /sys/fs/cgroup/${XRAY_SLICE:-arta-xray.slice} does not exist; run Xray Traffic Settings -> prepare classifier"
+                local cgpath
+                cgpath="$(arta_cgroup_path_for_slice "${XRAY_SLICE:-arta-xray.slice}")"
+                if [[ -z "$cgpath" || ! -d "/sys/fs/cgroup/$cgpath" ]]; then
+                    arta_err "cgroup path /sys/fs/cgroup/${cgpath:-?} does not exist; run Xray Traffic Settings -> prepare classifier"
                     rc=1
                 fi
             else
@@ -607,10 +609,14 @@ routing_diagnose() {
     else
         printf 'xray pid           : NOT RUNNING (is the panel service up?)\n'
     fi
-    if [[ -d "/sys/fs/cgroup/${slice}" ]]; then
-        printf 'slice cgroup       : present (/sys/fs/cgroup/%s)\n' "$slice"
+    local cgpath cglevel
+    cgpath="$(arta_cgroup_path_for_slice "$slice")"
+    cglevel="$(arta_cgroup_level "$cgpath")"
+    if [[ -n "$cgpath" && -d "/sys/fs/cgroup/$cgpath" ]]; then
+        printf 'cgroup path        : %s (level %s)\n' "$cgpath" "$cglevel"
+        printf 'nft match          : socket cgroupv2 level %s "%s"\n' "$cglevel" "$cgpath"
     else
-        printf 'slice cgroup       : ABSENT (/sys/fs/cgroup/%s)\n' "$slice"
+        printf 'cgroup path        : ABSENT (%s)\n' "$cgpath"
         [[ "$classifier" == "cgroup" ]] && printf '                     cgroup classification cannot work without it\n'
     fi
 

@@ -103,6 +103,7 @@ arta_config_schema() {
     arta_schema_add "$R" FW_MARK_MASK          "0xffffffff" "mark"
     arta_schema_add "$R" CLASSIFIER            "cgroup"    "enum:auto|cgroup|uid|xray-mark|none"
     arta_schema_add "$R" XRAY_SLICE            "arta-xray.slice" "any"
+    arta_schema_add "$R" XRAY_CGROUP_PATH      ""          "opt:any"
     arta_schema_add "$R" ROUTING_MODE          "all"       "enum:all|ipv4|ipv6|destinations|ports|protocol"
     arta_schema_add "$R" ROUTED_PORTS          ""          "opt:port_list"
     arta_schema_add "$R" ROUTED_PROTOCOLS      ""          "opt:proto_list"

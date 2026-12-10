@@ -170,9 +170,13 @@ fw_nft_render() {
     case "${CLASSIFIER:-cgroup}" in
         uid) classifier="meta skuid ${XRAY_UID:-0}" ;;
         cgroup)
-            local slice="${XRAY_SLICE:-arta-xray.slice}" level
-            level=$(( $(printf '%s' "$slice" | tr -cd '/' | wc -c) + 1 ))
-            classifier="socket cgroupv2 level $level \"$slice\"" ;;
+            # Use the real cgroup path of the running Xray service: systemd may
+            # nest the slice (e.g. arta.slice/arta-xray.slice/x-ui.service).
+            local cgpath cglevel
+            cgpath="$(arta_cgroup_path_for_slice "${XRAY_SLICE:-arta-xray.slice}")"
+            [[ -n "$cgpath" ]] || cgpath="${XRAY_SLICE:-arta-xray.slice}"
+            cglevel="$(arta_cgroup_level "$cgpath")"
+            classifier="socket cgroupv2 level $cglevel \"$cgpath\"" ;;
         *) classifier="" ;;
     esac
 

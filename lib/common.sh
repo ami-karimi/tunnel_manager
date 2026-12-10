@@ -552,6 +552,43 @@ arta_ip_in_any_cidr() {
 }
 
 # ==============================================================================
+# cgroup v2 helpers (used by the cgroup classifier)
+# ==============================================================================
+# Resolve the real cgroup2 path of the slice/service that runs Xray. systemd may
+# nest a slice (e.g. arta.slice/arta-xray.slice/x-ui.service), so the path cannot
+# be assumed from the slice name alone. XRAY_CGROUP_PATH overrides detection.
+arta_cgroup_path_for_slice() {
+    local slice="${1:-arta-xray.slice}" pid cg dir
+    if [[ -n "${XRAY_CGROUP_PATH:-}" ]]; then
+        printf '%s' "${XRAY_CGROUP_PATH#/}"
+        return 0
+    fi
+    for pid in $(pgrep -f 'xray' 2>/dev/null); do
+        [[ -r "/proc/$pid/cgroup" ]] || continue
+        cg="$(awk -F: '$1=="0" {print $3}' "/proc/$pid/cgroup" 2>/dev/null)"
+        cg="${cg#/}"
+        [[ -z "$cg" ]] && continue
+        if [[ "$cg" == *"$slice"* ]]; then
+            printf '%s' "$cg"
+            return 0
+        fi
+    done
+    dir="$(find /sys/fs/cgroup -maxdepth 4 -type d -name "$slice" 2>/dev/null | head -n1)"
+    if [[ -n "$dir" ]]; then
+        printf '%s' "${dir#/sys/fs/cgroup/}"
+        return 0
+    fi
+    printf '%s' "$slice"
+}
+
+# Number of components in a cgroup path -> nft "level" value.
+arta_cgroup_level() {
+    local path="${1:-}"
+    printf '%s' $(( $(printf '%s' "$path" | tr -cd '/' | wc -c) + 1 ))
+}
+
+
+# ==============================================================================
 # Config access shim (config.sh provides the real implementation)
 # ==============================================================================
 arta_cfg() {
