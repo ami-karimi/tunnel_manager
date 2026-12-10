@@ -179,6 +179,10 @@ fw_nft_render() {
             classifier="socket cgroupv2 level $cglevel \"$cgpath\"" ;;
         *) classifier="" ;;
     esac
+    if [[ "${ROUTING_ENABLED:-0}" == "1" && -z "$classifier" && "${CLASSIFIER:-}" != "global" ]]; then
+        arta_set_error "unsupported CLASSIFIER '${CLASSIFIER:-unset}': refusing to build a ruleset without a marking rule"
+        return 1
+    fi
 
     # Destination allow-list for routing mode "destinations".
     local allow4="" allow6=""

@@ -139,7 +139,10 @@ __ipt_marking() {
                 return 1
             fi
             base+=( -m cgroup --path "${XRAY_SLICE:-arta-xray.slice}" ) ;;
-        *) return 0 ;;
+        global) : ;;
+        *)
+            arta_set_error "unsupported CLASSIFIER '${CLASSIFIER:-unset}': no marking rule generated"
+            return 1 ;;
     esac
 
     "$bin" -t mangle -A "$chain" -m connmark --mark "$mark/$mask" -j MARK --set-mark "$mark" 2>/dev/null || true

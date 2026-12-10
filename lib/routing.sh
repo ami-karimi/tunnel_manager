@@ -151,8 +151,12 @@ routing_resolve_classifier() {
 }
 
 routing_validate() {
-    local rc=0
-    routing_resolve_classifier >/dev/null
+    local rc=0 cls
+    cls="$(routing_resolve_classifier)"
+    case "$cls" in
+        cgroup|uid|xray-mark|global) : ;;
+        *) arta_set_error "unsupported CLASSIFIER '$cls' (supported: auto, cgroup, uid, xray-mark, global)"; rc=1 ;;
+    esac
     valid_table_id "${ROUTE_TABLE_ID:-}" || { arta_err "ROUTE_TABLE_ID is invalid"; rc=1; }
     valid_mark "${FW_MARK:-}" || { arta_err "FW_MARK is invalid"; rc=1; }
     valid_mark "${FW_MARK_MASK:-}" || { arta_err "FW_MARK_MASK is invalid"; rc=1; }
