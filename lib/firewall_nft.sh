@@ -291,7 +291,7 @@ fw_nft_render() {
 
     printf '        ct mark & %s == %s meta mark set %s counter name "arta_restore"\n' "$mask" "$mark" "$mark"
 
-    if [[ -n "$classifier" && "${ROUTING_ENABLED:-0}" == "1" ]]; then
+    if [[ "${ROUTING_ENABLED:-0}" == "1" && ( -n "$classifier" || "${CLASSIFIER:-}" == "global" ) ]]; then
         if (( never4 == 0 )) && [[ "${ROUTING_MODE:-all}" != "ipv6" ]]; then
             printf '        meta nfproto ipv4 ct state new %s %s meta mark set %s ct mark set %s counter name "arta_new4"\n' \
                 "$classifier" "$filt4" "$mark" "$mark"

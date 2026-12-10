@@ -131,6 +131,8 @@ __ipt_marking() {
     case "${CLASSIFIER:-cgroup}" in
         uid)
             base+=( -m owner --uid-owner "${XRAY_UID:-0}" ) ;;
+        global)
+            : ;;
         cgroup)
             if ! __ipt_cgroup_supported; then
                 arta_set_error "iptables cgroup v2 matching is not available; use nftables or the uid classifier"

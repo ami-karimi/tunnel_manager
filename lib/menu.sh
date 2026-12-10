@@ -661,7 +661,8 @@ menu_xray() {
                     "auto|Automatic|Prefer cgroup v2, fall back to uid" \
                     "cgroup|systemd slice|nftables socket cgroupv2 match" \
                     "uid|Service user|Match the owner uid of the socket" \
-                    "xray-mark|Xray SO_MARK|Requires Xray outbound sockopt.mark")" || continue
+                    "xray-mark|Xray SO_MARK|Requires Xray outbound sockopt.mark" \
+                    "global|All new connections|Legacy-like: every new outgoing connection uses the tunnel (inbound replies stay on main)")" || continue
                 arta_config_set CLASSIFIER "$cls" && arta_ok "classifier set to $cls"; menu_pause ;;
             5) arta_require_root; if menu_confirm_or_abort "Adjust the Xray/3x-ui unit and restart it?"; then xray_prepare_classifier && arta_ok "classifier ready" || arta_err "failed: ${ARTA_LAST_ERROR}"; fi; menu_pause ;;
             6) arta_require_root; if menu_confirm_or_abort "Remove the classifier drop-in and restart the service?"; then xray_revert_classifier && arta_ok "reverted"; fi; menu_pause ;;

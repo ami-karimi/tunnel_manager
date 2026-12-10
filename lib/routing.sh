@@ -124,7 +124,7 @@ routing_check_conflicts() {
                 arta_err "cgroup v2 is not mounted at /sys/fs/cgroup"
                 rc=1
             fi ;;
-        xray-mark) : ;;
+        xray-mark|global) : ;;
         none)
             arta_err "CLASSIFIER=none cannot route Xray traffic"
             rc=1 ;;
