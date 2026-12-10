@@ -39,6 +39,18 @@ __ipt_exclusions() {
     if [[ "$fam" == "v4" ]]; then bin="__ipt"; else bin="__ipt6"; fi
     local c tun="${TUN_NAME:-wg-arta}" entry
     "$bin" -t mangle -A "$chain" -o "$tun" -j RETURN 2>/dev/null || true
+    # Never send local/loopback traffic into the tunnel (systemd-resolved).
+    "$bin" -t mangle -A "$chain" -o lo -j RETURN 2>/dev/null || true
+    if [[ "$fam" == "v4" ]]; then
+        "$bin" -t mangle -A "$chain" -d 127.0.0.0/8 -j RETURN 2>/dev/null || true
+        "$bin" -t mangle -A "$chain" -d 169.254.0.0/16 -j RETURN 2>/dev/null || true
+        "$bin" -t mangle -A "$chain" -d 224.0.0.0/4 -j RETURN 2>/dev/null || true
+        "$bin" -t mangle -A "$chain" -d 255.255.255.255/32 -j RETURN 2>/dev/null || true
+    else
+        "$bin" -t mangle -A "$chain" -d ::1/128 -j RETURN 2>/dev/null || true
+        "$bin" -t mangle -A "$chain" -d fe80::/10 -j RETURN 2>/dev/null || true
+        "$bin" -t mangle -A "$chain" -d ff00::/8 -j RETURN 2>/dev/null || true
+    fi
 
     while IFS= read -r c; do
         [[ -z "$c" ]] && continue

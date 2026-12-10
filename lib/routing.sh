@@ -620,6 +620,21 @@ routing_diagnose() {
         [[ "$classifier" == "cgroup" ]] && printf '                     cgroup classification cannot work without it\n'
     fi
 
+    printf '\n-- all xray processes --\n'
+    local p2 cg2 user2 cmd2 inside
+    for p2 in $(pgrep -f 'xray' 2>/dev/null); do
+        user2="$(ps -o user= -p "$p2" 2>/dev/null | tr -d ' ')"
+        cmd2="$(tr '\0' ' ' <"/proc/$p2/cmdline" 2>/dev/null | cut -c1-60)"
+        cg2="$(sed -n 's/^0:://p' "/proc/$p2/cgroup" 2>/dev/null)"
+        inside="OUTSIDE"
+        [[ "/$cg2/" == *"/$slice/"* ]] && inside="inside"
+        printf 'pid %-7s user=%-8s %-5s cgroup=%s\n' "$p2" "${user2:-?}" "$inside" "${cg2:-?}"
+        printf '  cmd: %s\n' "${cmd2:-?}"
+    done
+    if [[ "$classifier" == "cgroup" ]]; then
+        printf 'note               : only processes inside %s are routed via the tunnel\n' "$slice"
+    fi
+
     printf '\n-- firewall classification --\n'
     if declare -F fw_nft_exists >/dev/null 2>&1 && fw_nft_exists; then
         local c
@@ -649,6 +664,27 @@ routing_diagnose() {
     printf 'table %s routes    : %s\n' "$table" "$(ip -4 route show table "$table" 2>/dev/null | head -n1)"
     printf 'marked lookup      : %s\n' "$(ip -4 route get 1.1.1.1 mark "$mark" 2>/dev/null | head -n1)"
     printf 'main lookup        : %s\n' "$(ip -4 route get 1.1.1.1 2>/dev/null | head -n1)"
+
+    printf '\n-- dns --\n'
+    if [[ -r /etc/resolv.conf ]]; then
+        awk '/^nameserver/ {printf "resolver           : %s\\n", $2}' /etc/resolv.conf
+        if grep -qE '^nameserver[[:space:]]+127\.' /etc/resolv.conf; then
+            printf 'note               : a loopback resolver (127.0.0.x) is configured; its traffic must never be routed into the tunnel\n'
+        fi
+    fi
+    if declare -F fw_nft_exists >/dev/null 2>&1 && fw_nft_exists; then
+        if nft list chain inet "$ARTA_NFT_TABLE" "$ARTA_NFT_OUT_CHAIN" 2>/dev/null | grep -q 'oifname "lo" return'; then
+            printf 'loopback guard     : present\n'
+        else
+            printf 'loopback guard     : MISSING - update the tool and re-apply routing (DNS via 127.0.0.x will fail)\n'
+        fi
+    elif declare -F fw_ipt_exists >/dev/null 2>&1 && fw_ipt_exists; then
+        if iptables -t mangle -S "$ARTA_IPT_OUT_CHAIN" 2>/dev/null | grep -q -- '-o lo'; then
+            printf 'loopback guard     : present\n'
+        else
+            printf 'loopback guard     : MISSING - update the tool and re-apply routing\n'
+        fi
+    fi
 
     printf '\n-- tunnel --\n'
     if arta_iface_exists "$tun"; then
@@ -690,11 +726,15 @@ routing_diagnose() {
     else
         printf 'Linux side looks correct: Xray packets are marked and routed via %s.\n' "$tun"
         printf 'If clients still have no Internet, check the MikroTik side:\n'
-        printf '  - /ip address print        (10.200.200.2/30 on the tunnel?)\n'
-        printf '  - /ip firewall nat print   (chain=srcnat out-interface=<WAN> action=masquerade?)\n'
-        printf '  - /ip firewall mangle print (MSS clamp rule present?)\n'
-        printf '  - /ip route print          (default route via the WAN?)\n'
-        printf '  - /tool ping 10.200.200.1  and  /ping 8.8.8.8\n'
+        printf '  - /ip address print          (%s/%s on the tunnel interface?)\n' "${MIKROTIK_TUN_IP:-?}" "${TUN_PREFIX:-30}"
+        printf '  - /interface list member print (is the tunnel interface in the LAN list?)\n'
+        printf '    the default RouterOS firewall drops NEW forwarded connections from non-LAN interfaces\n'
+        printf '  - /ip firewall nat print     (chain=srcnat out-interface=<WAN> action=masquerade?)\n'
+        printf '  - /ip firewall mangle print  (MSS clamp rule present?)\n'
+        printf '  - /ip route print            (default route via the WAN?)\n'
+        printf '  - /tool ping %s  and  /ping 8.8.8.8\n' "${MIKROTIK_TUN_IP:-?}"
+        printf 'Linux GRE counters (TX must grow while clients browse):\n'
+        ip -s link show "$tun" 2>/dev/null | sed -n '1,6p' | sed 's/^/  /'
     fi
     return 0
 }

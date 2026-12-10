@@ -263,6 +263,16 @@ fw_nft_render() {
     printf '        type filter hook output priority mangle; policy accept;\n'
 
     [[ "${LOOP_GUARD:-1}" == "1" ]] && printf '        oifname "%s" return\n' "$tun"
+    # Local destinations must never be sent into the tunnel: the system resolver
+    # is often 127.0.0.53 (systemd-resolved) and Xray resolves through it.
+    printf '        oifname "lo" return\n'
+    printf '        ip daddr 127.0.0.0/8 return\n'
+    printf '        ip daddr 169.254.0.0/16 return\n'
+    printf '        ip daddr 224.0.0.0/4 return\n'
+    printf '        ip daddr 255.255.255.255/32 return\n'
+    printf '        ip6 daddr ::1/128 return\n'
+    printf '        ip6 daddr fe80::/10 return\n'
+    printf '        ip6 daddr ff00::/8 return\n'
     for c in "${iface_excl[@]}"; do
         [[ -z "$c" ]] && continue
         valid_ifname "$c" || continue

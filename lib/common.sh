@@ -568,7 +568,17 @@ arta_cgroup_path_for_slice() {
         cg="$(awk -F: '$1=="0" {print $3}' "/proc/$pid/cgroup" 2>/dev/null)"
         cg="${cg#/}"
         [[ -z "$cg" ]] && continue
-        if [[ "$cg" == *"$slice"* ]]; then
+        # Match the whole dedicated slice, not just the panel service, so child
+        # scopes (and diagnostic commands run in the slice) are classified too.
+        if [[ "$cg" == "$slice" || "$cg" == "$slice/"* ]]; then
+            printf '%s' "$slice"
+            return 0
+        fi
+        if [[ "$cg" == *"/$slice/"* ]]; then
+            printf '%s' "${cg%%/$slice/*}/$slice"
+            return 0
+        fi
+        if [[ "$cg" == *"/$slice" ]]; then
             printf '%s' "$cg"
             return 0
         fi
