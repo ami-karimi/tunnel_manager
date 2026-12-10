@@ -1,0 +1,10 @@
+[Unit]
+Description=Arta V2Ray Traffic Gateway watchdog timer
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=30s
+Unit=arta-gateway-watchdog.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,117 @@
+# ==============================================================================
+# Arta V2Ray Traffic Gateway - example configuration
+# All values are validated on load. Files are installed under
+# /etc/arta-v2ray-gateway/ with mode 0600 (secrets included).
+# Do not edit this example file directly; edit the installed copies.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# config.conf
+# ------------------------------------------------------------------------------
+ARTA_VERSION=2.0.0
+BACKUP_KEEP=20
+CONFIG_SCHEMA_VERSION=2
+CONSOLE_FAILSAFE=1
+DEFAULT_GW=
+DISTRO_ID=
+DISTRO_VERSION=
+DNS_SERVERS=1.1.1.1 8.8.8.8
+HAS_SYSTEMD=1
+INSTALL_DATE=
+KERNEL_VERSION=
+LOG_RETENTION_DAYS=30
+MONITOR_INTERVAL=2
+PANEL_API_PORT=
+PANEL_PORT=
+PANEL_PROTECT=1
+PANEL_SERVICE=
+PRIMARY_IF=
+PUBLIC_IP=
+SAFE_APPLY_TIMEOUT=120
+SETUP_COMPLETE=0
+SSH_LISTEN_ADDR=
+SSH_PORT=22
+SSH_PROTECT=1
+SSH_SERVICE=ssh
+WIZARD_DONE=0
+XRAY_BIN=
+XRAY_GROUP=
+XRAY_KIND=unknown
+XRAY_SERVICE=
+XRAY_UID=
+XRAY_USER=
+
+# ------------------------------------------------------------------------------
+# tunnel.conf
+# ------------------------------------------------------------------------------
+GRE_KEY=0
+GRE_LOCAL=
+GRE_REMOTE=
+GRE_TTL=64
+IPSEC_ENABLED=0
+IPSEC_MODE=transport
+IPSEC_PSK=
+KEEPALIVE=25
+LINUX_TUN_IP=10.200.200.1
+LINUX_TUN_IP6=fd00:200:200::1
+MIKROTIK_TUN_IP=10.200.200.2
+MIKROTIK_TUN_IP6=fd00:200:200::2
+MSS_CLAMP=1
+MSS_VALUE=1360
+TUNNEL_TYPE=wireguard
+TUN_IPV4_ENABLED=1
+TUN_IPV6_ENABLED=0
+TUN_MTU=1420
+TUN_NAME=wg-arta
+TUN_PREFIX=30
+TUN_PREFIX6=64
+TUN_STATE=down
+WG_LISTEN_PORT=51820
+WG_PEER_ENDPOINT=
+WG_PEER_PORT=51820
+WG_PEER_PSK=
+WG_PEER_PUBLIC_KEY=
+WG_PRIVATE_KEY=
+WG_PUBLIC_KEY=
+
+# ------------------------------------------------------------------------------
+# routing.conf
+# ------------------------------------------------------------------------------
+ALLOWED_DESTS=
+APPLIED_SIGNATURE=
+CLASSIFIER=cgroup
+EXCLUDED_DESTS=
+EXCLUDED_IFACES=
+EXCLUDED_SRCS=
+FAILOVER_CHECK_SECONDS=30
+FAILOVER_MODE=hold
+FW_MARK=0x1a2b
+FW_MARK_MASK=0xffffffff
+INCLUDE_DNS=1
+IPV6_ROUTE=off
+LOOP_GUARD=1
+ROUTED_PORTS=
+ROUTED_PROTOCOLS=
+ROUTE_TABLE_ID=1000
+ROUTING_ENABLED=0
+ROUTING_MODE=all
+RT_SRC_ADDR=
+RULE_PRIORITY=1000
+XRAY_SLICE=arta-xray.slice
+
+# ------------------------------------------------------------------------------
+# firewall.conf
+# ------------------------------------------------------------------------------
+FW_APPLIED_SIGNATURE=
+FW_BACKEND=auto
+FW_CONNTRACK_RESTORE=1
+FW_ENABLED=1
+FW_MANAGE_FORWARD=1
+FW_MASQUERADE=0
+FW_MSS_CLAMP=1
+FW_OPEN_TUNNEL_PORT=1
+FW_PROTECT_MANAGEMENT=1
+
+# exclusions.conf uses one record per line (managed by the menu):
+# EXCL|id|kind|proto|port|address|iface|enabled|comment
+# kinds: dst src dport sport iface
