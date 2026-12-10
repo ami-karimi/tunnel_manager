@@ -63,6 +63,7 @@ Operations:
   backup [label]      create a configuration backup
   restore <ID>        restore a backup
   diagnose [test]     run network diagnostics
+  classify-check      explain whether Xray traffic is being marked and routed
   monitor             live monitoring dashboard
   mikrotik [v6|v7]    print generated RouterOS commands
   mikrotik import     write the .rsc import files
@@ -242,6 +243,11 @@ main() {
         backup) shift; cmd_backup "$@" ;;
         restore) shift; cmd_restore "$@" ;;
         diagnose|diagnostics) shift; cmd_diagnose "$@" ;;
+        classify-check|classifier-check)
+            arta_require_root_cli
+            declare -F routing_diagnose >/dev/null 2>&1 || arta_die 1 "routing module is not available"
+            routing_diagnose
+            ;;
         monitor) cmd_monitor ;;
         mikrotik) shift; cmd_mikrotik "$@" ;;
         version|--version|-v)

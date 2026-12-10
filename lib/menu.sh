@@ -644,6 +644,7 @@ menu_xray() {
             "7|Xray mark snippet|JSON for sockopt.mark (xray-mark mode)" \
             "8|Verify marking|Check that packets are actually marked" \
             "9|Enable / disable routing|Toggle ROUTING_ENABLED" \
+            "10|Diagnose classification|Is Xray traffic actually marked and routed?" \
             "0|Back|Return to the main menu")" || return 0
         case "$choice" in
             1) arta_require_root; xray_detect && arta_ok "detection complete"; menu_pause ;;
@@ -674,6 +675,7 @@ menu_xray() {
                     arta_config_set ROUTING_ENABLED 1 && safe_apply apply_all
                 fi
                 menu_pause ;;
+            10) menu_show "Classification diagnosis" routing_diagnose ;;
             0) return 0 ;;
         esac
     done

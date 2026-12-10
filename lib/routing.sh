@@ -552,4 +552,145 @@ routing_watchdog() {
     return 0
 }
 
+
+# ==============================================================================
+# Classifier diagnostics
+# ==============================================================================
+# Prints one report that tells whether the Xray process is being classified,
+# whether the mark rule/table are correct, and whether the tunnel side is up.
+routing_diagnose() {
+    local tun type classifier slice uid pid cg counters=0 mark mask table prio
+    tun="$(routing_tun)"
+    type="${TUNNEL_TYPE:-wireguard}"
+    classifier="${CLASSIFIER:-auto}"
+    slice="${XRAY_SLICE:-arta-xray.slice}"
+    uid="${XRAY_UID:-}"
+    mark="$(routing_mark)"; mask="$(routing_mask)"
+    table="$(routing_table_id)"; prio="$(routing_prio)"
+
+    printf 'Arta gateway - classification diagnosis\n'
+    printf '=======================================\n'
+    printf 'tunnel type        : %s (%s)\n' "$type" "$tun"
+    printf 'classifier         : %s\n' "$classifier"
+    printf 'slice / uid        : %s / %s\n' "$slice" "${uid:-unset}"
+    printf 'mark / table       : %s/%s -> %s (priority %s)\n' "$mark" "$mask" "$table" "$prio"
+    printf 'routing enabled    : %s\n' "${ROUTING_ENABLED:-0}"
+    printf 'routerOS endpoint  : %s\n' "${GRE_REMOTE:-${WG_PEER_ENDPOINT:-unset}}"
+
+    printf '\n-- Xray process and cgroup --\n'
+    if command -v systemctl >/dev/null 2>&1 && [[ -n "${XRAY_SERVICE:-}" ]]; then
+        printf 'service            : %s (%s, enabled=%s)\n' \
+            "$XRAY_SERVICE" "$(systemctl is-active "$XRAY_SERVICE" 2>/dev/null)" \
+            "$(systemctl is-enabled "$XRAY_SERVICE" 2>/dev/null)"
+        printf 'unit slice         : %s\n' "$(systemctl show -p Slice --value "$XRAY_SERVICE" 2>/dev/null)"
+        printf 'unit main pid      : %s\n' "$(systemctl show -p MainPID --value "$XRAY_SERVICE" 2>/dev/null)"
+    fi
+    pid="$(pgrep -f 'xray' 2>/dev/null | head -n1)"
+    if [[ -n "$pid" ]]; then
+        printf 'xray pid           : %s (%s)\n' "$pid" "$(ps -o user=,comm= -p "$pid" 2>/dev/null)"
+        cg="$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null)"
+        printf 'xray cgroup        : %s\n' "${cg:-unknown}"
+        if [[ "$classifier" == "cgroup" ]]; then
+            if [[ "/$cg/" == *"/$slice/"* ]]; then
+                printf 'cgroup match       : OK - process is inside %s\n' "$slice"
+            else
+                printf 'cgroup match       : MISMATCH - process is not inside %s\n' "$slice"
+                printf '                     run: Xray Traffic Settings -> Prepare classifier (or restart the panel)\n'
+            fi
+        fi
+        if [[ "$classifier" == "uid" && -n "$uid" ]]; then
+            local puid
+            puid="$(ps -o uid= -p "$pid" 2>/dev/null | tr -d ' ')"
+            printf 'process uid        : %s (expected %s) %s\n' "${puid:-?}" "$uid" \
+                "$([[ "$puid" == "$uid" ]] && echo OK || echo MISMATCH)"
+        fi
+    else
+        printf 'xray pid           : NOT RUNNING (is the panel service up?)\n'
+    fi
+    if [[ -d "/sys/fs/cgroup/${slice}" ]]; then
+        printf 'slice cgroup       : present (/sys/fs/cgroup/%s)\n' "$slice"
+    else
+        printf 'slice cgroup       : ABSENT (/sys/fs/cgroup/%s)\n' "$slice"
+        [[ "$classifier" == "cgroup" ]] && printf '                     cgroup classification cannot work without it\n'
+    fi
+
+    printf '\n-- firewall classification --\n'
+    if declare -F fw_nft_exists >/dev/null 2>&1 && fw_nft_exists; then
+        local c
+        for c in arta_new4 arta_new6 arta_restore; do
+            printf 'nft counter %-12s : %s packets\n' "$c" "$(fw_nft_counter_value "$c")"
+        done
+        counters="$(fw_nft_counter_value arta_new4)"
+        counters=$((counters + $(fw_nft_counter_value arta_new6)))
+        printf 'classifier rule    : %s\n' \
+            "$(nft list chain inet "$ARTA_NFT_TABLE" "$ARTA_NFT_OUT_CHAIN" 2>/dev/null | grep -cE 'skuid|cgroupv2') rule(s) matching the classifier"
+        nft list chain inet "$ARTA_NFT_TABLE" "$ARTA_NFT_OUT_CHAIN" 2>/dev/null | grep -E 'skuid|cgroupv2' | sed 's/^/                     /'
+    elif declare -F fw_ipt_exists >/dev/null 2>&1 && fw_ipt_exists; then
+        printf 'iptables ARTA_GW_OUT:\n'
+        iptables -t mangle -vnL "$ARTA_IPT_OUT_CHAIN" 2>/dev/null | sed -n '1,12p' | sed 's/^/  /'
+        counters="$(iptables -t mangle -vnL "$ARTA_IPT_OUT_CHAIN" 2>/dev/null | awk 'NR>2 && /MARK/ {sum+=$1} END {print sum+0}')"
+    else
+        printf 'classification     : NOT INSTALLED (routing_apply has not run or failed)\n'
+        printf '                     run: Routing Management -> Apply routing\n'
+    fi
+
+    printf '\n-- policy routing --\n'
+    if routing_rule_exists4; then
+        printf 'ip rule            : present\n'
+    else
+        printf 'ip rule            : MISSING (apply routing)\n'
+    fi
+    printf 'table %s routes    : %s\n' "$table" "$(ip -4 route show table "$table" 2>/dev/null | head -n1)"
+    printf 'marked lookup      : %s\n' "$(ip -4 route get 1.1.1.1 mark "$mark" 2>/dev/null | head -n1)"
+    printf 'main lookup        : %s\n' "$(ip -4 route get 1.1.1.1 2>/dev/null | head -n1)"
+
+    printf '\n-- tunnel --\n'
+    if arta_iface_exists "$tun"; then
+        printf 'interface          : %s (%s, mtu %s)\n' "$tun" \
+            "$(cat "/sys/class/net/$tun/operstate" 2>/dev/null)" "$(cat "/sys/class/net/$tun/mtu" 2>/dev/null)"
+        printf 'address            : %s\n' "$(ip -4 -o addr show dev "$tun" 2>/dev/null | awk '{print $4}' | paste -sd, -)"
+        [[ "$type" == "gre" || "$type" == "ipip" ]] && ip -d tunnel show dev "$tun" 2>/dev/null | sed 's/^/  /'
+        if [[ "$type" == "wireguard" ]] && arta_cmd_exists wg; then
+            printf 'handshake          : %s ago\n' "$(wg show "$tun" latest-handshakes 2>/dev/null | awk 'NR==1 {print $2}')"
+        fi
+    else
+        printf 'interface          : ABSENT\n'
+    fi
+    if [[ -n "${MIKROTIK_TUN_IP:-}" ]]; then
+        if arta_ping_ok "${MIKROTIK_TUN_IP}" 2 2 2>/dev/null; then
+            printf 'ping %-15s: OK\n' "${MIKROTIK_TUN_IP}"
+        else
+            printf 'ping %-15s: FAILED\n' "${MIKROTIK_TUN_IP}"
+        fi
+    fi
+
+    printf '\n-- verdict --\n'
+    if [[ "$counters" == "0" || -z "$counters" ]]; then
+        printf 'NO packet from Xray has been marked yet.\n'
+        printf '  1. confirm the panel is running and open a NEW client connection\n'
+        printf '     (existing connections keep their old path until they reconnect)\n'
+        if [[ "$classifier" == "cgroup" ]]; then
+            printf '  2. the Xray process cgroup must contain %s (see above); if it does not,\n' "$slice"
+            printf '     run Xray Traffic Settings -> Prepare classifier, then Apply routing\n'
+            printf '  3. verify the kernel supports nft socket cgroupv2: uname -r (>= 5.13) and nft >= 1.0.2\n'
+        elif [[ "$classifier" == "uid" ]]; then
+            printf '  2. the Xray process must run as uid %s (see above); fix with Prepare classifier\n' "${uid:-?}"
+        fi
+        printf '  4. if classification is unsupported on this kernel, switch to xray-mark or uid\n'
+    elif ! routing_rule_exists4; then
+        printf 'Packets ARE marked but the ip rule is missing: apply routing.\n'
+    elif [[ "$(ip -4 route get 1.1.1.1 mark "$mark" 2>/dev/null | head -n1)" != *"dev $tun"* ]]; then
+        printf 'Packets are marked but the marked lookup does not use %s: check table %s.\n' "$tun" "$table"
+    else
+        printf 'Linux side looks correct: Xray packets are marked and routed via %s.\n' "$tun"
+        printf 'If clients still have no Internet, check the MikroTik side:\n'
+        printf '  - /ip address print        (10.200.200.2/30 on the tunnel?)\n'
+        printf '  - /ip firewall nat print   (chain=srcnat out-interface=<WAN> action=masquerade?)\n'
+        printf '  - /ip firewall mangle print (MSS clamp rule present?)\n'
+        printf '  - /ip route print          (default route via the WAN?)\n'
+        printf '  - /tool ping 10.200.200.1  and  /ping 8.8.8.8\n'
+    fi
+    return 0
+}
+
 :
