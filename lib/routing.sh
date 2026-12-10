@@ -667,7 +667,7 @@ routing_diagnose() {
 
     printf '\n-- dns --\n'
     if [[ -r /etc/resolv.conf ]]; then
-        awk '/^nameserver/ {printf "resolver           : %s\\n", $2}' /etc/resolv.conf
+        awk '/^nameserver/ {printf "resolver           : %s\n", $2}' /etc/resolv.conf
         if grep -qE '^nameserver[[:space:]]+127\.' /etc/resolv.conf; then
             printf 'note               : a loopback resolver (127.0.0.x) is configured; its traffic must never be routed into the tunnel\n'
         fi
